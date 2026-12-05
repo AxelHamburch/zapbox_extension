@@ -1,5 +1,6 @@
 import json
 import math
+import time
 
 from fastapi import APIRouter, Query, Request
 from lnbits.core.services import create_invoice, websocket_manager
@@ -20,6 +21,7 @@ from pydantic import TypeAdapter, ValidationError
 
 from .crud import create_switch_payment, get_trigger_state, get_zapbox
 from .device_channel import has_device_channel
+from .models import ZapBox
 from .pricing import amount_accepted, max_sendable_msat, switch_price_msat
 
 zapbox_lnurl_router = APIRouter(prefix="/api/v1/lnurl")
@@ -57,6 +59,48 @@ async def delivery_problem(zapbox_id: str) -> str | None:
         )
         return TOKEN_NOT_PROVEN_REASON
     return None
+
+PASSWORD_REASON = "Password missing or wrong. Enter it as comment."
+PASSWORD_LOCKED_REASON = "Too many wrong passwords. Try again later."
+PASSWORD_MAX_FAILURES = 5
+PASSWORD_WINDOW_S = 15 * 60
+
+# zapbox_id -> times of wrong passwords within PASSWORD_WINDOW_S.
+# Rejecting a wrong password still tells the caller it was wrong (error vs.
+# invoice), so guesses are limited per device. While locked, every password
+# attempt is rejected, the correct one too, so the lock reveals nothing.
+_password_failures: dict[str, list[float]] = {}
+
+
+def _recent_failures(zapbox_id: str, now: float) -> list[float]:
+    recent = [
+        t
+        for t in _password_failures.get(zapbox_id, [])
+        if now - t < PASSWORD_WINDOW_S
+    ]
+    if recent:
+        _password_failures[zapbox_id] = recent
+    else:
+        _password_failures.pop(zapbox_id, None)
+    return recent
+
+
+def password_problem(zapbox: ZapBox, comment: str | None) -> str | None:
+    """None if the LNURL-pay comment carries the ZapBox password (or none is
+    set), otherwise the reason for the wallet. No invoice is issued then:
+    the payer would pay and the relay would not trigger."""
+    if not zapbox.password:
+        return None
+    now = time.monotonic()
+    if len(_recent_failures(zapbox.id, now)) >= PASSWORD_MAX_FAILURES:
+        logger.warning(f"ZapBox {zapbox.id}: password attempts locked")
+        return PASSWORD_LOCKED_REASON
+    if zapbox.password_ok(comment):
+        return None
+    _password_failures.setdefault(zapbox.id, []).append(now)
+    logger.info(f"ZapBox {zapbox.id}: wrong password, no invoice")
+    return PASSWORD_REASON
+
 
 # Both routes are called by Lightning wallets. The opt-in lets wallets on the
 # same LNbits instance pay a ZapBox (LNbits >= 1.7.0 blocks self-requests
@@ -109,7 +153,8 @@ async def lnurl_params(
         maxSendable=MilliSatoshi(max_sendable_msat(price_msat, _switch)),
         metadata=LnurlPayMetadata(json.dumps([["text/plain", switch.title]])),
     )
-    if _switch.comment is True:
+    # The password is entered as comment: offer the field whenever one is set.
+    if _switch.comment is True or switch.password:
         res.commentAllowed = 255
     return res
 
@@ -147,6 +192,10 @@ async def lnurl_callback(
             reason=f"Amount must be between {price_msat} and {max_msat} msat."
         )
 
+    problem = password_problem(switch, comment)
+    if problem:
+        return LnurlErrorResponse(reason=problem)
+
     # Never take a payment the device cannot act on (v2.7.1).
     problem = await delivery_problem(switch_id)
     if problem:
@@ -183,8 +232,6 @@ async def lnurl_callback(
         message = f"{_switch.label} - GPIO {pin} - {message}"
     else:
         message = f"GPIO {pin} - {message}"
-    if switch.password and switch.password != comment:
-        message = f"{message}, but password was incorrect! :("
 
     return LnurlPayActionResponse(
         pr=TypeAdapter(LightningInvoice).validate_python(payment.bolt11),

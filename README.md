@@ -14,6 +14,19 @@ Extension manifest source for LNbits: [https://raw.githubusercontent.com/AxelHam
 
 ---
 
+## v2.7.2 – Password fixes
+
+The optional ZapBox password (entered by the payer as LNURL comment) was weaker than it looked:
+
+- **No password oracle.** The LNURL callback used to issue an invoice for a wrong password and say so in the success message ("password was incorrect"), before anything was paid. Anyone could test passwords for free, and a payer with a typo paid without the relay triggering. A wrong or missing password now gets an error and no invoice. After 5 wrong passwords within 15 minutes, every password attempt for that ZapBox is rejected until the window has passed (the correct one too, so the lock reveals nothing).
+- **Password no longer sent to the device.** The relay trigger used to carry the comment (`<pin>-<duration>-<comment>`), i.e. the password. On the core WebSocket fallback anyone who knows the public device ID can read it. The trigger is now always `<pin>-<duration>`; the firmware never used the comment.
+- **Comment field offered when a password is set**, even if comments are off for the switch. Otherwise wallets showed no field to enter the password.
+- **NFC payments skip the password.** Bolt Card payments never carried a comment, so with a password set the card was charged and the relay did not trigger. The card is tapped at the device itself, so no password is needed.
+
+No migration, no firmware change, not breaking.
+
+---
+
 ## v2.7.1 – "New token" disconnects the device at once, no payment without delivery
 
 The device token was only checked when the device channel was opened. After **New token** an already connected ZapBox therefore kept working with the old token until it reconnected (for example after a restart). The open channel is now closed immediately with the event `device_token_invalid` (close code 4401); the firmware shows "Token invalid: update device string".

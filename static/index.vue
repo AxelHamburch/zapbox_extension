@@ -231,7 +231,7 @@
             v-model.trim="formDialog.data.password"
             type="text"
             label="Password (optional)"
-            tooltip="Password to protect the device, needs to be entered as comment in the LNURL"
+            tooltip="Payers must enter it as LNURL comment, otherwise no invoice is issued. NFC card taps at the device need no password."
           ></q-input>
           <q-btn
             unelevated

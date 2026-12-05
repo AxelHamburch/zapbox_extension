@@ -427,7 +427,16 @@ async def process_nfc_lnurlw(
             amount=sats,
             memo=f"{switch.title} (NFC pin: {pin})",
             unhashed_description=metadata.encode(),
-            extra={"tag": "ZapBox", "pin": pin, "comment": None, "zapbox_id": switch.id},
+            # "nfc": the card is tapped at the device, no password needed
+            # (tasks.relay_payload). Trusted because settlement only accepts
+            # invoices received by the ZapBox wallet.
+            extra={
+                "tag": "ZapBox",
+                "pin": pin,
+                "comment": None,
+                "zapbox_id": switch.id,
+                "nfc": True,
+            },
         )
         await create_switch_payment(
             payment_hash=payment.payment_hash,

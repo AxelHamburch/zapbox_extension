@@ -1,3 +1,4 @@
+import hmac
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
@@ -83,6 +84,18 @@ class ZapBox(BaseModel):
     # obsolete field, do not use anymore
     # should be deleted from the database in the future
     key: str = ""
+
+    def password_ok(self, comment: str | None) -> bool:
+        """True if no password is set or the LNURL comment matches it.
+
+        Constant-time compare. Only for LNURL-pay: NFC payments skip the
+        password (the card is tapped at the device itself).
+        """
+        if not self.password:
+            return True
+        return hmac.compare_digest(
+            self.password.encode(), (comment or "").encode()
+        )
 
 
 class ZapBoxPublic(BaseModel):

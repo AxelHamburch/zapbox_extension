@@ -13,6 +13,7 @@ from .crud import (
     update_minipos_payment,
 )
 from .device_channel import push_to_device
+from .models import ZapBox
 from .pricing import paid_enough, switch_price_msat
 
 MINIPOS_DEFAULT_DURATION = 3000  # ms, fallback when the device's pin has no switch config
@@ -53,6 +54,24 @@ async def paid_into(payment: Payment, wallet_id: str) -> bool:
     return bool(wallet) and payment.wallet_id == getattr(
         wallet, "source_wallet_id", None
     )
+
+
+def relay_payload(
+    zapbox: ZapBox, payment: Payment, pin: int, duration: int
+) -> str | None:
+    """Relay trigger "<pin>-<duration>", or None if the password is wrong.
+
+    The LNURL comment is never appended: it may hold the password, and the
+    core WebSocket fallback can be read by anyone who knows the (public)
+    device ID. The firmware only reads pin and duration anyway.
+    NFC payments skip the password: the card is tapped at the device itself.
+    """
+    if not payment.extra.get("nfc") and not zapbox.password_ok(
+        payment.extra.get("comment")
+    ):
+        logger.info(f"Wrong password entered for ZapBox: {zapbox.id}")
+        return None
+    return f"{pin}-{duration}"
 
 
 async def on_invoice_paid(payment: Payment) -> None:
@@ -109,18 +128,9 @@ async def on_invoice_paid(payment: Payment) -> None:
             (switch_payment.sats / 1000) / _switch.amount * _switch.duration
         )
 
-    payload = f"{_switch.pin}-{duration}"
-
-    comment = payment.extra.get("comment")
-    if comment:
-        payload = f"{payload}-{comment}"
-
-    # Wrong password in comment
-    if zapbox.password and zapbox.password != comment:
-        logger.info(f"Wrong password entered for ZapBox: {zapbox.id}")
-        return
-
-    return await push_to_device(zapbox.id, payload)
+    payload = relay_payload(zapbox, payment, _switch.pin, duration)
+    if payload:
+        return await push_to_device(zapbox.id, payload)
 
 
 async def _on_unrecorded_switch_payment(payment: Payment) -> None:
@@ -166,14 +176,9 @@ async def _on_unrecorded_switch_payment(payment: Payment) -> None:
         f"Switch payment not in DB – using verified extra fields "
         f"(zapbox_id={zapbox.id}, pin={pin_int})"
     )
-    payload = f"{_switch.pin}-{_switch.duration}"
-    comment = payment.extra.get("comment")
-    if comment:
-        payload = f"{payload}-{comment}"
-    if zapbox.password and zapbox.password != comment:
-        logger.info(f"Wrong password entered for ZapBox: {zapbox.id}")
-        return
-    return await push_to_device(zapbox.id, payload)
+    payload = relay_payload(zapbox, payment, _switch.pin, _switch.duration)
+    if payload:
+        return await push_to_device(zapbox.id, payload)
 
 
 async def on_minipos_invoice_paid(payment: Payment) -> None:
