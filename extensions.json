@@ -179,6 +179,18 @@
       "details_link": "https://raw.githubusercontent.com/AxelHamburch/zapbox_extension/main/config.json",
       "archive": "https://github.com/AxelHamburch/zapbox_extension/archive/refs/tags/v2.7.1.zip",
       "hash": "6afe9d5236d00f661f8b7645b0c080bb61ee45ddc54ff4084f5b1b39670b7bb7"
+    },
+    {
+      "id": "zapbox",
+      "repo": "https://github.com/AxelHamburch/zapbox_extension",
+      "name": "Zap⚡Box",
+      "version": "2.7.2",
+      "min_lnbits_version": "1.7.0",
+      "short_description": "Turn things on with bitcoin – With NFC Tag, Mini-PoS and Ring-Login support for ZapBox",
+      "icon": "https://raw.githubusercontent.com/AxelHamburch/zapbox_extension/main/static/image/icon.png",
+      "details_link": "https://raw.githubusercontent.com/AxelHamburch/zapbox_extension/main/config.json",
+      "archive": "https://github.com/AxelHamburch/zapbox_extension/archive/refs/tags/v2.7.2.zip",
+      "hash": "1f028c2f79ad87f297b08817930bfe2e430a16d178cfa0a491dbde5a5a12ee41"
     }
   ]
 }

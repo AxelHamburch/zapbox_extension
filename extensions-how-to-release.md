@@ -255,13 +255,15 @@ Diese Tabelle nach jedem Release aktualisieren, damit beim nächsten Release der
 
 | Version | Tag-Commit | Commit-Message |
 |---------|-----------|----------------|
-| **v2.7.0** *(aktuell)* | `8ceb8ca` | `feat: sign relay triggers on the core WebSocket fallback (Z6)` — Security-Release für LNbits 1.7.0, Geräte-Token (breaking) |
+| **v2.7.2** *(aktuell)* | `1ed9bb6` | `fix: password oracle, password leak in trigger, NFC with password (v2.7.2)` |
+| v2.7.1 *(Basis für v2.7.2 Release Notes)* | `27324af` | `fix: tell the wallet and the log why no invoice is issued (v2.7.1)` |
+| v2.7.0 | `8ceb8ca` | `feat: sign relay triggers on the core WebSocket fallback (Z6)` — Security-Release für LNbits 1.7.0, Geräte-Token (breaking) |
 | v2.6.6 *(Basis für v2.7.0 Release Notes)* | `b70c6c9` | `feat: release v2.6.6 – NFC error detail: label on its own line, wraps on the display` |
 | v2.6.5 | `604a015` | `feat: release v2.6.5 – specific error detail for unexpected NFC payment failures` |
 | v2.6.4 | `94a9a93` | `feat: release v2.6.4 – include GPIO pin number in successAction message` |
 | v2.6.3 | `43af813` | `feat: release v2.6.3 – prepend switch label to LUD-09 successAction message` |
 
-Für den nächsten Release: `git log 8ceb8ca..HEAD --oneline`
+Für den nächsten Release: `git log 1ed9bb6..HEAD --oneline`
 
 ### tagid_extension
 
